@@ -275,7 +275,8 @@ router.post('/forgot-password', authRateLimit, async (req: Request, res: Respons
     text,
   }).catch((err) => console.error('[Email] Falha ao enviar reset:', err));
 
-  const isDev = process.env.NODE_ENV !== 'production';
+  // NODE_ENV é string aqui: o 410 acima já garante 'test' (cast evita o estreitamento do TS)
+  const isDev = (process.env.NODE_ENV as string) !== 'production';
   res.json({
     success: true,
     message: isDev
