@@ -139,7 +139,17 @@ export class EvolutionTransport implements WhatsappTransport {
 
   // Não-fatal: falha no envio não pode derrubar o fluxo de qualificação — mas
   // devolve `false` para quem precisa distinguir envio de falha.
+  //
+  // TRAVA ÚNICA DE ENVIO: o bot foi desligado em 2026 por mandar mensagens a
+  // quem não devia. Todas as portas de envio do backend (lead, vendedor,
+  // lembrete, opt-out) passam por este método, então é aqui que a trava fica:
+  // sem WHATSAPP_ENVIO=ligado nada sai. Religar exige decisão explícita no
+  // painel do Render. O log não traz número nem texto de propósito.
   async sendText(to: string, text: string): Promise<boolean> {
+    if (process.env.WHATSAPP_ENVIO !== 'ligado') {
+      console.warn('[whatsapp:bloqueado] envio desligado (WHATSAPP_ENVIO != ligado) — nada foi enviado');
+      return false;
+    }
     try {
       const url = `${this.baseUrl.replace(/\/$/, '')}/message/sendText/${this.instance}`;
       const resp = await fetch(url, {

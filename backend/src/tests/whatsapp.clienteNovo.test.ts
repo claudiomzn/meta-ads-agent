@@ -64,6 +64,8 @@ beforeEach(() => {
   enviados.length = 0;
   historicoPorNumero.clear();
   vi.stubEnv('EVOLUTION_URL', 'http://evolution.teste');
+  // trava única de envio (transport.ts): estes testes exercitam o envio real pela Evolution
+  vi.stubEnv('WHATSAPP_ENVIO', 'ligado');
   vi.stubEnv('EVOLUTION_API_KEY', 'chave-de-teste');
   vi.stubGlobal('fetch', vi.fn(async (url: string, init?: { body?: string }) => {
     const body = JSON.parse(init?.body ?? '{}');

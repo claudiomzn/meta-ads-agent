@@ -87,6 +87,8 @@ Qual roteiro vale (`roteiro.efetivo.ts`): o salvo em `scriptSteps`; senão, as a
 
 ⚠️ O `campo` de cada passo decide o rótulo **QUENTE/FRIO**, e o rótulo decide se a conversão de lead qualificado sobe para o Google e para o Meta. Roteiro sem o campo `urgencia` marca todo lead como frio e **para de reportar conversão, em silêncio**.
 
+⚠️ **Trava de envio (18/11/2026):** `WHATSAPP_ENVIO=ligado` (painel do Render) é obrigatório para QUALQUER envio pela Evolution — lead, vendedor, lembrete, opt-out. Sem a variável `EvolutionTransport.sendText` não chama a Evolution, devolve `false` e loga `[whatsapp:bloqueado]`; o cron `:40` também pula.
+
 `upsertConfig` preserva o roteiro quando o payload não o traz (`??`) — lembre que `??` só cai em `null`/`undefined`: mandar `""` grava frase vazia, e `[]` apaga o roteiro de verdade.
 
 ## Segredos e contas

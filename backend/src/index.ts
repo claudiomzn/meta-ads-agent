@@ -196,7 +196,9 @@ cron.schedule('5 * * * *', async () => {
 // transporte que envia de verdade; sem ela o cron só reclamaria lembretes que
 // não têm como sair.
 cron.schedule('40 * * * *', async () => {
-  if (!process.env.EVOLUTION_URL) return;
+  // Sem Evolution ou com o envio travado (WHATSAPP_ENVIO != ligado) não há como
+  // sair lembrete: pular evita marcar como "lembrado" o que nunca foi enviado.
+  if (!process.env.EVOLUTION_URL || process.env.WHATSAPP_ENVIO !== 'ligado') return;
   try {
     const { enviarLembretesPendentes } = await import('./services/whatsapp/resultado.service.js');
     const enviados = await enviarLembretesPendentes();
