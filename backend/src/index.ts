@@ -58,6 +58,11 @@ import metaConnectionRoutes from './routes/meta-connection.routes.js';
 import { verifyPendingMetaConnectionRequests } from './services/metaPartnerVerification.service.js';
 
 const app = express();
+// No Render há um balanceador na frente do processo: sem isto, req.ip é o IP
+// dele e TODOS os rate limits (SSO 10/15min, publicação 10/h, /api/clique
+// 20/min) viram um balde só para a base inteira — um cliente esgota o limite
+// de todos. Confiar em 1 salto lê o IP real do cliente em X-Forwarded-For.
+app.set('trust proxy', 1);
 const PORT = process.env.PORT ?? 3001;
 
 const allowedOrigins = [
