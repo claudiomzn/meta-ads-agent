@@ -103,7 +103,12 @@ router.post('/sso', authRateLimit, async (req: Request, res: Response) => {
     res.status(401).json({ error: 'Sessão do AdsGenius inválida ou expirada' });
     return;
   }
-  const supaUser = await userResp.json() as { id: string; email: string; user_metadata?: { full_name?: string } };
+  const supaUser = await userResp.json() as {
+    id: string;
+    email: string;
+    email_confirmed_at?: string | null;
+    user_metadata?: { full_name?: string };
+  };
   if (!supaUser.email) {
     res.status(400).json({ error: 'Conta do AdsGenius sem email' });
     return;
@@ -123,10 +128,23 @@ router.post('/sso', authRateLimit, async (req: Request, res: Response) => {
 
   let user = await prisma.user.findUnique({ where: { supabaseUserId: supaUser.id } });
   if (!user) {
-    // Vincula pelo email se já existia uma conta separada deste backend
-    user = await prisma.user.findFirst({
+    // Vincula pelo email se já existia uma conta separada deste backend — mas
+    // só quando isso é seguro: (1) o Supabase confirmou que quem está logado é
+    // dono do e-mail (email_confirmed_at); sem isso, cadastrar o e-mail de
+    // outra pessoa daria acesso aos dados dela; (2) a conta achada ainda não
+    // tem vínculo. Se já tem OUTRO supabaseUserId, sobrescrever entregaria a
+    // conta a quem não é o dono. `email` é único: nesses casos não dá para
+    // criar conta nova, então recusa e manda falar com o suporte.
+    const porEmail = await prisma.user.findFirst({
       where: { email: { equals: supaUser.email.trim(), mode: 'insensitive' } },
     });
+    if (porEmail && (!supaUser.email_confirmed_at || porEmail.supabaseUserId)) {
+      res.status(409).json({
+        error: 'Não foi possível vincular esta conta automaticamente. Fale com o suporte.',
+      });
+      return;
+    }
+    user = porEmail;
     if (user) {
       user = await prisma.user.update({ where: { id: user.id }, data: { supabaseUserId: supaUser.id } });
     } else {
