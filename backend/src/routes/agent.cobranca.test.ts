@@ -21,7 +21,7 @@ vi.mock('../lib/prisma.js', () => ({
     audience: { findMany: vi.fn() },
     ad: { findMany: vi.fn() },
     chatMessage: { createMany: vi.fn() },
-    agentProposal: { findFirst: vi.fn(), update: vi.fn() },
+    agentProposal: { findFirst: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
   },
 }));
 
@@ -180,6 +180,7 @@ describe('POST /agent/proposals/:id/decide — Meta recusou', () => {
     vi.mocked(prisma.agentProposal.findFirst).mockResolvedValue({
       id: 'p1', userId: 'backend-user', status: 'pending', type: 'pause_low_roas', payload: '{}',
     } as never);
+    vi.mocked(prisma.agentProposal.updateMany).mockResolvedValue({ count: 1 } as never);
     ia.executeProposal.mockRejectedValue(
       Object.assign(new Error('A Meta rejeitou a alteração da campanha: sem permissão'), { name: 'MetaToolResponseError' }),
     );

@@ -53,10 +53,18 @@ router.post('/proposals/:id/decide', async (req: AuthRequest, res: Response) => 
     return;
   }
 
-  await prisma.agentProposal.update({
-    where: { id },
+  // Reserva atômica: a conferência `status === 'pending'` lá em cima e a
+  // gravação eram passos separados, então dois cliques em "aprovar" passavam
+  // juntos pela conferência e executavam a proposta duas vezes (orçamento
+  // escalado em dobro). Só quem vira a linha de pending para approved executa.
+  const reservada = await prisma.agentProposal.updateMany({
+    where: { id, userId: req.userId!, status: 'pending' },
     data: { status: 'approved', decidedAt: new Date() },
   });
+  if (reservada.count === 0) {
+    res.status(409).json({ error: 'Proposta já está sendo decidida ou foi decidida' });
+    return;
+  }
 
   try {
     const result = await executeProposal(proposal);
