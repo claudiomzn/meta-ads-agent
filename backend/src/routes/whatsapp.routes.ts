@@ -16,6 +16,7 @@ import {
   webhookUrl,
 } from '../services/whatsapp/evolution.manager.js';
 import prisma from '../lib/prisma.js';
+import { iguaisEmTempoConstante } from '../lib/iguaisEmTempoConstante.js';
 import { aiBudget } from '../middleware/aiBudget.middleware.js';
 import { sugerirRoteiro } from '../services/whatsapp/roteiro.sugerido.js';
 
@@ -350,7 +351,7 @@ router.get('/webhook-url', authMiddleware, (req: AuthRequest, res: Response) => 
 router.post('/webhook/:userId/:businessId', async (req: Request, res: Response) => {
   const { userId, businessId } = req.params;
 
-  if (String(req.query.key ?? '') !== webhookSecret(userId, businessId)) {
+  if (!iguaisEmTempoConstante(String(req.query.key ?? ''), webhookSecret(userId, businessId))) {
     console.warn(`[whatsapp:webhook] chave inválida p/ ${userId}/${businessId} — mensagem descartada`);
     return res.json({ ok: true });
   }
@@ -388,7 +389,8 @@ router.post('/webhook/:userId/:businessId', async (req: Request, res: Response) 
 router.post('/webhook/asaas', async (req: Request, res: Response) => {
   const expected = process.env.ASAAS_WEBHOOK_TOKEN;
   const received = req.headers['asaas-access-token'];
-  if (!expected || received !== expected) {
+  // tempo constante: o token do Asaas é segredo de longa duração
+  if (!iguaisEmTempoConstante(received, expected)) {
     console.warn('[whatsapp:webhook:asaas] token inválido/ausente — evento descartado');
     return res.json({ ok: true }); // 200 pra não gerar reentrega em loop
   }
@@ -414,7 +416,7 @@ router.post('/webhook/:userId', async (req: Request, res: Response) => {
 
   // Chave errada/ausente: responde 200 (pra não gerar loop de reentrega no
   // provedor) mas NÃO processa nada. Log pra diagnóstico.
-  if (String(req.query.key ?? '') !== webhookSecret(userId)) {
+  if (!iguaisEmTempoConstante(String(req.query.key ?? ''), webhookSecret(userId))) {
     console.warn(`[whatsapp:webhook] chave inválida p/ ${userId} — mensagem descartada`);
     return res.json({ ok: true });
   }
