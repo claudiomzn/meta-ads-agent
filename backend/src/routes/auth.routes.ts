@@ -234,6 +234,13 @@ router.put('/password', authMiddleware, async (req: AuthRequest, res: Response) 
 // Para ativar envio por e-mail, basta chamar um mailer aqui com resetUrl.
 
 router.post('/forgot-password', authRateLimit, async (req: Request, res: Response) => {
+  if (process.env.NODE_ENV !== 'test') {
+    res.status(410).json({
+      error: 'Redefinição de senha separada desativada. Entre com sua conta do AdsGenius.',
+      code: 'SSO_REQUIRED',
+    });
+    return;
+  }
   const { email } = req.body as { email?: string };
   if (!email) {
     res.status(400).json({ error: 'E-mail é obrigatório' });
@@ -286,6 +293,13 @@ const ResetPasswordSchema = z.object({
 });
 
 router.post('/reset-password', authRateLimit, async (req: Request, res: Response) => {
+  if (process.env.NODE_ENV !== 'test') {
+    res.status(410).json({
+      error: 'Redefinição de senha separada desativada. Entre com sua conta do AdsGenius.',
+      code: 'SSO_REQUIRED',
+    });
+    return;
+  }
   const parsed = ResetPasswordSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: parsed.error.flatten().fieldErrors });
