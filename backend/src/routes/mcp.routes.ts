@@ -23,6 +23,7 @@ import { SyncService, alertOnConsecutiveFailures } from '../services/sync.servic
 import { decrypt, encrypt } from '../services/crypto.service.js';
 import { auditLog } from '../services/audit.service.js';
 import { accountsBelongToToken, listTokenAdAccountIds } from '../lib/metaAdAccounts.js';
+import { contaJaPertenceAOutro, MSG_CONTA_DE_OUTRO } from '../lib/contaAdsDono.js';
 import {
   getMetaConnectOptions,
   isManualConnectEnabled,
@@ -286,8 +287,14 @@ router.get('/oauth/callback', async (req: AuthRequest, res: Response) => {
       ? await longResponse.json() as { access_token?: string }
       : {};
     const accessToken = long.access_token ?? short.access_token;
-    const accounts = [...await listTokenAdAccountIds(accessToken)];
-    if (!accounts.length) throw new Error('Nenhuma conta de anúncios encontrada');
+    const alcancadas = [...await listTokenAdAccountIds(accessToken)];
+    if (!alcancadas.length) throw new Error('Nenhuma conta de anúncios encontrada');
+    // Uma conta, um dono: as que já estão em outro usuário ficam de fora.
+    const accounts: string[] = [];
+    for (const id of alcancadas) {
+      if (!(await contaJaPertenceAOutro(id, payload.userId))) accounts.push(id);
+    }
+    if (!accounts.length) throw new Error(MSG_CONTA_DE_OUTRO);
 
     const mcpUrl = process.env.META_MCP_URL;
     if (!mcpUrl) throw new Error('Integração MCP indisponível');
@@ -522,6 +529,13 @@ router.post('/connect', async (req: AuthRequest, res: Response) => {
       error: err instanceof Error ? err.message : 'Não foi possível validar o token Meta.',
     });
     return;
+  }
+
+  for (const id of adAccountIds) {
+    if (await contaJaPertenceAOutro(id, req.userId!)) {
+      res.status(409).json({ error: MSG_CONTA_DE_OUTRO });
+      return;
+    }
   }
 
   await prisma.mCPConnection.upsert({

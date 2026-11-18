@@ -6,6 +6,7 @@ import { accountsBelongToToken, listTokenAdAccountIds, normalizeAdAccountId } fr
 import { authMiddleware, type AuthRequest } from '../middleware/auth.middleware.js';
 import { founderMiddleware } from '../middleware/founder.middleware.js';
 import { connectionVerificationRateLimit } from '../middleware/rateLimit.middleware.js';
+import { contaJaPertenceAOutro, MSG_CONTA_DE_OUTRO } from '../lib/contaAdsDono.js';
 import { auditLog } from '../services/audit.service.js';
 import { encrypt } from '../services/crypto.service.js';
 import { sendMail } from '../services/email.service.js';
@@ -177,6 +178,11 @@ router.post('/request', async (req: AuthRequest, res: Response) => {
     return;
   }
 
+  if (await contaJaPertenceAOutro(parsed.data.adAccountId, req.userId!)) {
+    res.status(409).json({ error: MSG_CONTA_DE_OUTRO });
+    return;
+  }
+
   try {
     const request = await prisma.metaConnectionRequest.create({
       data: {
@@ -254,6 +260,10 @@ router.patch('/request/:id', async (req: AuthRequest, res: Response) => {
   const parsed = createSchema.safeParse(req.body);
   if (!parsed.success) {
     res.status(400).json({ error: 'Confira o portfólio, a conta e a confirmação de acesso.' });
+    return;
+  }
+  if (await contaJaPertenceAOutro(parsed.data.adAccountId, req.userId!)) {
+    res.status(409).json({ error: MSG_CONTA_DE_OUTRO });
     return;
   }
   const result = await prisma.metaConnectionRequest.updateMany({
@@ -381,6 +391,13 @@ router.post('/admin/requests/:id/complete', founderMiddleware, async (req: AuthR
   }
   if (!accountsBelongToToken([request.adAccountId], reachable)) {
     res.status(403).json({ error: 'Este código não alcança a conta solicitada pelo cliente.' });
+    return;
+  }
+
+  if (await contaJaPertenceAOutro(request.adAccountId, request.userId)) {
+    res.status(409).json({
+      error: 'Esta conta de anúncios já está ligada a outro usuário do AdsGenius. Confira antes de concluir.',
+    });
     return;
   }
 
