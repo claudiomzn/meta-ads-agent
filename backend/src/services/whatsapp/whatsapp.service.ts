@@ -6,6 +6,7 @@ import prisma from '../../lib/prisma.js';
 import { cliqueDaConversa } from './clique.js';
 import { contaGoogleDoLead, type ContaDoLead } from './conta.google.js';
 import { historicoDoNumero, lookupContact } from './contacts.js';
+import { assertSafePublicUrl } from '../safe-image-url.service.js';
 import { instanceName } from './evolution.manager.js';
 import { LogTransport, PREFIXO_ENSAIO, foiEnviadaPeloRobo, resolveTransport, type InboundMessage } from './transport.js';
 import { lerRefDoSite, linhaDeOrigem, resolverOrigem } from './origem.js';
@@ -253,10 +254,35 @@ export class WhatsappService {
     return Boolean(cfg.instance);
   }
 
+  // Recusa o que o cliente não pode escolher sozinho:
+  //  - gerenciado (sem baseUrl/apiKey): a instância é SEMPRE a deste usuário/
+  //    negócio. Aceitar outro nome deixaria o cliente ligar o bot na instância
+  //    de outro cliente (ler as mensagens e enviar pelo número dele).
+  //  - self-hosted: o servidor faz POST em baseUrl; só https e host público,
+  //    senão vira SSRF contra a rede interna do Render.
+  private async validaTransporteEvolution(cfg: Record<string, any>): Promise<void> {
+    const recusa = (msg: string) => Object.assign(new Error(msg), { status: 400 });
+    const selfHosted = Boolean(cfg.baseUrl || cfg.apiKey);
+    if (!selfHosted) {
+      if (cfg.instance !== instanceName(this.userId, this.businessId)) {
+        throw recusa('Instância do WhatsApp inválida para este cadastro.');
+      }
+      return;
+    }
+    try {
+      await assertSafePublicUrl(String(cfg.baseUrl));
+    } catch (e) {
+      throw recusa(`Endereço da Evolution não permitido: ${e instanceof Error ? e.message : 'inválido'}`);
+    }
+  }
+
   async upsertConfig(data: Record<string, any>) {
     const existing = await this.getConfig();
     const incomingCfg: Record<string, any> = data.transportConfig ?? {};
     const mantemTransporteAtual = !this.declaraTransporteCompleto(data.transport, incomingCfg);
+    if (!mantemTransporteAtual && data.transport === 'evolution') {
+      await this.validaTransporteEvolution(incomingCfg);
+    }
     const transport: string = mantemTransporteAtual ? (existing?.transport ?? 'none') : data.transport;
     const transportConfig: any = mantemTransporteAtual
       ? (existing?.transportConfig ?? {})

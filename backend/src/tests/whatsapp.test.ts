@@ -34,6 +34,17 @@ vi.mock('../services/capi.service.js', () => ({
   })),
 }));
 
+// DNS: o self-hosted agora é validado contra SSRF (resolve o host e recusa IP
+// privado). Sem rede no teste, o host do caso "self-hosted COMPLETO" resolve
+// para um IP público fixo; qualquer outro, para loopback.
+vi.mock('node:dns/promises', () => ({
+  default: {
+    lookup: vi.fn(async (host: string) => [
+      { address: host === 'minha-evolution.com' ? '8.8.8.8' : '127.0.0.1', family: 4 },
+    ]),
+  },
+}));
+
 // ─── Setup ────────────────────────────────────────────────────────────────────
 
 const prisma = new PrismaClient();

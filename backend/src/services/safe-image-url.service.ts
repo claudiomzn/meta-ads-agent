@@ -42,6 +42,34 @@ function trustedImageHost(hostname: string): boolean {
   );
 }
 
+/**
+ * Valida uma URL que o SERVIDOR vai chamar (SSRF): só https, sem usuário/senha
+ * e todos os endereços resolvidos precisam ser públicos. Não restringe o host a
+ * uma lista — quem precisa disso (imagens) usa assertSafeImageUrl, que soma a
+ * lista de hosts confiáveis a esta mesma checagem de rede.
+ */
+export async function assertSafePublicUrl(raw: string): Promise<URL> {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error('URL inválida.');
+  }
+  if (url.protocol !== 'https:' || url.username || url.password) {
+    throw new Error('A URL precisa ser https e sem usuário/senha.');
+  }
+  let addresses: Array<{ address: string }>;
+  try {
+    addresses = await dns.lookup(url.hostname, { all: true, verbatim: true });
+  } catch {
+    throw new Error('Não foi possível resolver o endereço informado.');
+  }
+  if (!addresses.length || addresses.some(({ address }) => isPrivateIp(address))) {
+    throw new Error('Destino não permitido: endereço interno ou privado.');
+  }
+  return url;
+}
+
 export async function assertSafeImageUrl(raw: string): Promise<URL> {
   let url: URL;
   try {
